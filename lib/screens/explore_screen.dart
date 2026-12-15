@@ -4,6 +4,7 @@ import '../routes/app_routes.dart';
 import '../services/tv_shows_service.dart';
 import '../ui/ui/shows_poster_cards.dart';
 
+
 /// Halaman Explore utama dengan Search, Hero Banner, Filter, & Tombol Plus (+) CRUD
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -14,7 +15,7 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<Map<String, dynamic>> _allShows = List<Map<String, dynamic>>.from(tvShowsData);
+  List<Map<String, dynamic>> _allShows = [];
   bool _isLoading = true;
   bool _isConnectedToLaravel = false;
 
@@ -23,7 +24,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String _searchQuery = '';
   bool _onlyFavorites = false;
 
-  final Set<String> _favoriteIds = {'avatar', 'spongebob', 'mickey'};
+  final Set<String> _favoriteIds = {};
 
   final List<Map<String, dynamic>> _categories = [
     {'label': 'Semua', 'emoji': '🌈', 'bg': const Color(0xFF0EA5E9), 'text': Colors.white},
@@ -63,19 +64,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return (show['slug'] ?? show['id']).toString();
   }
 
+  /// Daftar saluran dinamis: gabungan saluran standar + saluran unik dari data kartun user
+  List<String> get _availableChannels {
+    final Set<String> channelSet = {..._channels};
+    for (final show in _allShows) {
+      final ch = (show['channel'] ?? '').toString().trim();
+      if (ch.isNotEmpty) {
+        channelSet.add(ch);
+      }
+    }
+    return channelSet.toList();
+  }
+
   List<Map<String, dynamic>> get _filteredShows {
     return _allShows.where((show) {
-      final matchCat =
-          _selectedCategory == 'Semua' || show['category'] == _selectedCategory;
-      final matchChannel = _selectedChannel == 'Semua Saluran' ||
-          show['channel'] == _selectedChannel;
+      final showCat = (show['category'] ?? '').toString().trim().toLowerCase();
+      final selectedCat = _selectedCategory.trim().toLowerCase();
+      final matchCat = selectedCat == 'semua' || showCat == selectedCat;
+
+      final showCh = (show['channel'] ?? '').toString().trim().toLowerCase();
+      final selectedCh = _selectedChannel.trim().toLowerCase();
+      final matchChannel =
+          selectedCh == 'semua saluran' || showCh == selectedCh;
+
       final title = (show['title'] ?? '').toString().toLowerCase();
       final subtitle = (show['subtitle'] ?? '').toString().toLowerCase();
-      final channel = (show['channel'] ?? '').toString().toLowerCase();
-      final q = _searchQuery.toLowerCase();
+      final q = _searchQuery.trim().toLowerCase();
 
       final matchSearch =
-          title.contains(q) || subtitle.contains(q) || channel.contains(q);
+          title.contains(q) || subtitle.contains(q) || showCh.contains(q);
       final matchFav = !_onlyFavorites || _favoriteIds.contains(_getShowKey(show));
 
       return matchCat && matchChannel && matchSearch && matchFav;
@@ -149,10 +166,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final shows = _filteredShows;
-    final heroShow = _allShows.firstWhere(
-      (s) => _getShowKey(s) == 'avatar',
-      orElse: () => _allShows.isNotEmpty ? _allShows.first : tvShowsData.first,
-    );
+    final heroShow = _allShows.isNotEmpty
+        ? _allShows.first
+        : {
+            'title': 'Selamat Datang di ToonVerse!',
+            'description':
+                'Koleksi kartunmu masih kosong. Tekan tombol "+ Tambah Kartun" di pojok kanan bawah untuk menambahkan kartun pertamamu!',
+            'channel': 'ToonVerse',
+            'category': 'Edukasi',
+            'rating': '9.5',
+            'seasons': 'Baru',
+            'image_url': 'https://placehold.co/600x800/0EA5E9/FFFFFF.png?text=ToonVerse!',
+            'episodes': ['Episode 1: Selamat Datang!'],
+          };
 
     return Scaffold(
       backgroundColor: const Color(0xFFF0F9FF),
@@ -462,9 +488,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 decoration: BoxDecoration(color: const Color(0xFFE0F2FE), borderRadius: BorderRadius.circular(20)),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
-                    value: _selectedChannel,
+                    value: _availableChannels.contains(_selectedChannel)
+                        ? _selectedChannel
+                        : 'Semua Saluran',
                     isDense: true,
-                    items: _channels.map((ch) => DropdownMenuItem(value: ch, child: Text(ch))).toList(),
+                    items: _availableChannels
+                        .map((ch) => DropdownMenuItem(value: ch, child: Text(ch)))
+                        .toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _selectedChannel = val);
                     },

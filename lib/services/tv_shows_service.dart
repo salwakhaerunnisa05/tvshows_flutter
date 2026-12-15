@@ -13,7 +13,9 @@ class TvShowService {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
       };
-      if (AuthService.token != null && AuthService.token != 'offline_demo_token') {
+      if (AuthService.token != null &&
+          AuthService.token != 'offline_demo_token' &&
+          AuthService.token != 'guest_mode') {
         headers['Authorization'] = 'Bearer ${AuthService.token}';
       }
 

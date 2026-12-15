@@ -5,7 +5,7 @@ import '../constants/api_constant.dart';
 import '../services/auth_service.dart';
 import '../services/tv_shows_service.dart';
 
-/// Halaman CRUD Lengkap (Tambah, Edit, dan Hapus Kartun di Laravel API)
+/// Halaman CRUD Lengkap (Tambah, Edit, dan Hapus Kartun dengan Dropdown Kategori & Channel)
 class CrudScreen extends StatefulWidget {
   const CrudScreen({super.key});
 
@@ -16,13 +16,30 @@ class CrudScreen extends StatefulWidget {
 class _CrudScreenState extends State<CrudScreen> {
   final _titleCtrl = TextEditingController();
   final _subtitleCtrl = TextEditingController();
-  final _channelCtrl = TextEditingController(text: 'Nickelodeon');
-  final _categoryCtrl = TextEditingController(text: 'Petualangan');
   final _imageCtrl = TextEditingController(
     text: 'https://placehold.co/600x800/0EA5E9/FFFFFF.png?text=Kartun+Baru',
   );
   final _descCtrl = TextEditingController();
   final _episodeCtrl = TextEditingController(text: 'Episode 1: Petualangan Dimulai');
+
+  // Pilihan tetap agar seragam dengan tombol filter di ExploreScreen
+  final List<String> _categoryOptions = [
+    'Petualangan',
+    'Edukasi',
+    'Komedi',
+    'Fantasi',
+  ];
+
+  final List<String> _channelOptions = [
+    'Disney',
+    'Nickelodeon',
+    'Cartoon Network',
+    'PBS Kids',
+    'Kids Classics',
+  ];
+
+  String _selectedCategory = 'Petualangan';
+  String _selectedChannel = 'Nickelodeon';
 
   List<Map<String, dynamic>> _shows = [];
   int? _editingId;
@@ -51,14 +68,31 @@ class _CrudScreenState extends State<CrudScreen> {
     });
   }
 
+  /// Menyamakan huruf kapital kategori lama (misal 'petualangan' -> 'Petualangan')
+  String _normalizeOption(String raw, List<String> options, String fallback) {
+    final lower = raw.trim().toLowerCase();
+    for (final opt in options) {
+      if (opt.toLowerCase() == lower) return opt;
+    }
+    return fallback;
+  }
+
   void _startEdit(Map<String, dynamic> show) {
     final eps = (show['episodes'] as List<dynamic>?) ?? [];
     setState(() {
       _editingId = show['id'] is int ? show['id'] : int.tryParse('${show['id']}');
       _titleCtrl.text = (show['title'] ?? '').toString();
       _subtitleCtrl.text = (show['subtitle'] ?? '').toString();
-      _channelCtrl.text = (show['channel'] ?? 'Nickelodeon').toString();
-      _categoryCtrl.text = (show['category'] ?? 'Petualangan').toString();
+      _selectedChannel = _normalizeOption(
+        (show['channel'] ?? '').toString(),
+        _channelOptions,
+        'Nickelodeon',
+      );
+      _selectedCategory = _normalizeOption(
+        (show['category'] ?? '').toString(),
+        _categoryOptions,
+        'Petualangan',
+      );
       _imageCtrl.text = (show['image_url'] ?? '').toString();
       _descCtrl.text = (show['description'] ?? '').toString();
       _episodeCtrl.text = eps.isNotEmpty ? eps.first.toString() : 'Episode 1';
@@ -71,6 +105,8 @@ class _CrudScreenState extends State<CrudScreen> {
       _titleCtrl.clear();
       _subtitleCtrl.clear();
       _descCtrl.clear();
+      _selectedCategory = 'Petualangan';
+      _selectedChannel = 'Nickelodeon';
     });
   }
 
@@ -81,8 +117,8 @@ class _CrudScreenState extends State<CrudScreen> {
     final payload = jsonEncode({
       'title': _titleCtrl.text.trim(),
       'subtitle': _subtitleCtrl.text.trim().isEmpty ? 'Serial Anak' : _subtitleCtrl.text.trim(),
-      'channel': _channelCtrl.text.trim(),
-      'category': _categoryCtrl.text.trim(),
+      'channel': _selectedChannel,
+      'category': _selectedCategory,
       'rating': '9.2',
       'seasons': '1 Musim',
       'image_url': _imageCtrl.text.trim(),
@@ -138,8 +174,6 @@ class _CrudScreenState extends State<CrudScreen> {
   void dispose() {
     _titleCtrl.dispose();
     _subtitleCtrl.dispose();
-    _channelCtrl.dispose();
-    _categoryCtrl.dispose();
     _imageCtrl.dispose();
     _descCtrl.dispose();
     _episodeCtrl.dispose();
@@ -168,20 +202,81 @@ class _CrudScreenState extends State<CrudScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  TextField(controller: _titleCtrl, decoration: const InputDecoration(labelText: 'Judul Kartun')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _subtitleCtrl, decoration: const InputDecoration(labelText: 'Subjudul')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _channelCtrl, decoration: const InputDecoration(labelText: 'Channel TV')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _categoryCtrl, decoration: const InputDecoration(labelText: 'Kategori')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _imageCtrl, decoration: const InputDecoration(labelText: 'URL Poster')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _descCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Deskripsi')),
-                  const SizedBox(height: 10),
-                  TextField(controller: _episodeCtrl, decoration: const InputDecoration(labelText: 'Episode 1')),
-                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _titleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Judul Kartun',
+                      prefixIcon: Icon(Icons.movie_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _subtitleCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Subjudul',
+                      prefixIcon: Icon(Icons.subtitles_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Dropdown Pilihan Channel TV
+                  DropdownButtonFormField<String>(
+                    value: _selectedChannel,
+                    decoration: const InputDecoration(
+                      labelText: 'Channel TV',
+                      prefixIcon: Icon(Icons.tv_rounded),
+                    ),
+                    items: (_channelOptions.isNotEmpty
+                            ? _channelOptions
+                            : ['Disney', 'Nickelodeon', 'Cartoon Network', 'PBS Kids', 'Kids Classics'])
+                        .map((ch) => DropdownMenuItem(value: ch, child: Text(ch)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedChannel = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  // Dropdown Pilihan Kategori
+                  DropdownButtonFormField<String>(
+                    value: _selectedCategory,
+                    decoration: const InputDecoration(
+                      labelText: 'Kategori Kartun',
+                      prefixIcon: Icon(Icons.category_rounded),
+                    ),
+                    items: (_categoryOptions.isNotEmpty
+                            ? _categoryOptions
+                            : ['Petualangan', 'Edukasi', 'Komedi', 'Fantasi'])
+                        .map((cat) => DropdownMenuItem(value: cat, child: Text(cat)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) setState(() => _selectedCategory = val);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _imageCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'URL Poster',
+                      prefixIcon: Icon(Icons.image_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(
+                      labelText: 'Deskripsi',
+                      prefixIcon: Icon(Icons.description_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _episodeCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Episode 1',
+                      prefixIcon: Icon(Icons.playlist_play_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
                   Row(
                     children: [
                       Expanded(
